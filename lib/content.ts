@@ -4,8 +4,14 @@
 export type Lang = "en" | "id";
 type T = Record<Lang, string>;
 
+/** The address search engines and link previews should use. */
+export const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://ezwan-porto.web.id";
+
 export const person = {
   name: "Ezwan Ibnu Yassar",
+  short: "Ezwan",
+  handle: "Neyrrs",
+  photo: "/ezwan-ibnu-yassar.webp",
   email: "neyrworks@gmail.com",
   github: "https://github.com/Neyrrs",
   linkedin: "https://www.linkedin.com/in/ezwan-ibnu-yassar-80792b340/",
@@ -14,11 +20,12 @@ export const person = {
 };
 
 export const ui = {
-  title: { en: "Ezwan Ibnu Yassar, system engineer", id: "Ezwan Ibnu Yassar, system engineer" },
+  title: { en: "Ezwan Ibnu Yassar | System Engineer Portfolio", id: "Ezwan Ibnu Yassar | Portofolio System Engineer" },
   description: {
-    en: "Ezwan Ibnu Yassar is a system engineer in Jakarta working with Red Hat Enterprise Linux, Ansible and Redis, who also builds the web apps that run on top.",
-    id: "Ezwan Ibnu Yassar, system engineer di Jakarta yang bekerja dengan Red Hat Enterprise Linux, Ansible, dan Redis, sekaligus membangun aplikasi web di atasnya.",
+    en: "Portfolio of Ezwan Ibnu Yassar, system engineer at Virtus Technology Indonesia in Jakarta. Linux, Ansible, Redis, and web apps such as Solera and Solearn.",
+    id: "Portofolio Ezwan Ibnu Yassar, system engineer di Virtus Technology Indonesia, Jakarta. Linux, Ansible, Redis, dan aplikasi web seperti Solera dan Solearn.",
   },
+  photoAlt: { en: "Ezwan Ibnu Yassar, system engineer", id: "Ezwan Ibnu Yassar, system engineer" },
   skip: { en: "Skip to work", id: "Langsung ke proyek" },
   work: { en: "Work", id: "Proyek" },
   journey: { en: "Journey", id: "Perjalanan" },

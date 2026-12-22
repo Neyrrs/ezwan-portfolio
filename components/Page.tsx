@@ -8,7 +8,10 @@ import {
   type Lang,
 } from "@/lib/content";
 
-/** Letters in their own boxes, so the stage can stretch them one by one. */
+/**
+ * Letters in their own boxes, so the stage can stretch them one by one. CSS draws
+ * them, so the page holds the text once, as whole words, for readers and search.
+ */
 function Elastic({ text }: { text: string }) {
   return (
     <>
@@ -16,7 +19,7 @@ function Elastic({ text }: { text: string }) {
       <span className="elastic" data-elastic aria-hidden="true">
         {text.split(" ").map((word, i) => (
           <span className="word" key={i}>
-            {[...word].map((c, j) => <span className="l" key={j}>{c}</span>)}
+            {[...word].map((c, j) => <span className="l" data-c={c} key={j} />)}
           </span>
         ))}
       </span>
@@ -151,7 +154,7 @@ export function Page({ lang }: { lang: Lang }) {
         <section id="contact" className="scene contact" data-scene="dust">
           <div className="pin">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="photo" src="/photo.webp" alt={person.name} width={1100} height={1100} loading="lazy" />
+            <img className="photo" src={person.photo} alt={ui.photoAlt[lang]} width={1100} height={1100} loading="lazy" />
             <h2 className="sr-only">{ui.contact[lang]}</h2>
             <p className="contact-lead"><span>{contact.lead[lang]}</span></p>
             <a className="mail" href={`mailto:${person.email}`}><Elastic text={person.email} /></a>

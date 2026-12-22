@@ -62,5 +62,5 @@ for (let c = 0; c < 3; c++) {
 const soft = blur(alpha, 1);
 for (let i = 0; i < n; i++) out[i * 4 + 3] = Math.round(255 * clamp((soft[i] - 0.5) / 0.42));
 
-const res = await sharp(out, { raw: { width: w, height: h, channels: 4 } }).webp({ quality: 86, alphaQuality: 90 }).toFile("public/photo.webp");
+const res = await sharp(out, { raw: { width: w, height: h, channels: 4 } }).webp({ quality: 86, alphaQuality: 90 }).toFile("public/ezwan-ibnu-yassar.webp");
 console.log(res.width, res.height, Math.round(res.size / 1024) + " KB");

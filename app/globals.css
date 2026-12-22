@@ -115,6 +115,7 @@ main { position: relative; }
 .elastic { --wdth: 100; display: flex; justify-content: space-between; }
 .elastic .word { display: flex; font-variation-settings: "wdth" var(--wdth); }
 .elastic .l { display: block; }
+.elastic .l::before { content: attr(data-c); }
 
 /* The name is about 9.1 ems long, so this size always spans the page. */
 .hero-name {

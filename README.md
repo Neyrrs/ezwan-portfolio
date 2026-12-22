@@ -21,4 +21,4 @@ Semua teks, tanggal, proyek, dan sertifikat ada di `lib/content.ts`, dalam bahas
 
 ## Sebelum online
 
-Set `NEXT_PUBLIC_SITE_URL` ke alamat situsnya, supaya pratinjau link dan sitemap menunjuk ke tempat yang benar.
+Alamat situs ada di `site` di `lib/content.ts`, atau ditimpa lewat `NEXT_PUBLIC_SITE_URL`. Judul dan deskripsi untuk hasil pencarian ada di `ui.title` dan `ui.description`.
