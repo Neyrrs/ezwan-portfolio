@@ -271,7 +271,15 @@ export const notes: Note[] = [
 ];
 export const journeyTitle: T = { en: "Six years on four strings", id: "Enam tahun di empat senar" };
 
-export const kit: { title: T; rows: string[][] } = {
+export const kit: {
+  title: T;
+  rows: string[][];
+  groups: T[];
+  jobsLabel: T;
+  hint: T;
+  usedOn: T;
+  notes: Record<string, T>;
+} = {
   title: { en: "Tools, from the heaviest string to the lightest", id: "Alat kerja, dari senar paling tebal ke paling tipis" },
   rows: [
     ["Red Hat Enterprise Linux", "Ansible", "Redis Enterprise", "Podman", "Docker"],
@@ -279,7 +287,61 @@ export const kit: { title: T; rows: string[][] } = {
     ["PostgreSQL", "MySQL", "MongoDB", "Git", "Figma"],
     ["PHP", "Java", "C#", "Dart", "GDScript"],
   ],
+  groups: [
+    { en: "Servers", id: "Server" },
+    { en: "Web", id: "Web" },
+    { en: "Data and design", id: "Data dan desain" },
+    { en: "Also written in", id: "Bahasa lain" },
+  ],
+  jobsLabel: { en: "Show the tools a job used", id: "Tampilkan alat yang dipakai di sebuah pekerjaan" },
+  hint: {
+    en: "Pick a job to see which strings it played, or a tool to see what it does.",
+    id: "Pilih pekerjaan untuk lihat senar mana yang dipakai, atau alat untuk lihat fungsinya.",
+  },
+  usedOn: { en: "Used on", id: "Dipakai di" },
+  notes: {
+    "Red Hat Enterprise Linux": { en: "The operating system the servers run on.", id: "Sistem operasi tempat server berjalan." },
+    Ansible: { en: "A change is written once and applied to every server.", id: "Perubahan ditulis sekali, diterapkan ke semua server." },
+    "Redis Enterprise": { en: "An in-memory database spread across several servers.", id: "Database di memori yang dibagi ke beberapa server." },
+    Podman: { en: "Runs containers without a background service.", id: "Menjalankan container tanpa layanan latar belakang." },
+    Docker: { en: "Packs an app and everything it needs into a container.", id: "Membungkus aplikasi dan semua kebutuhannya dalam container." },
+    TypeScript: { en: "JavaScript with types, so mistakes show up early.", id: "JavaScript bertipe, jadi salah ketahuan lebih awal." },
+    "Next.js": { en: "A React framework for fast websites.", id: "Framework React untuk situs yang cepat." },
+    NestJS: { en: "A structured framework for Node.js back ends.", id: "Framework Node.js untuk backend yang rapi." },
+    Laravel: { en: "A PHP framework for whole web applications.", id: "Framework PHP untuk aplikasi web utuh." },
+    "TanStack Query": { en: "Fetches server data and keeps it fresh on screen.", id: "Mengambil data server dan menjaganya tetap segar di layar." },
+    PostgreSQL: { en: "A relational database that is strict about data.", id: "Database relasional yang ketat soal data." },
+    MySQL: { en: "A relational database behind much of the web.", id: "Database relasional yang dipakai banyak situs." },
+    MongoDB: { en: "Stores data as documents instead of tables.", id: "Menyimpan data sebagai dokumen, bukan tabel." },
+    Git: { en: "Keeps every version of the code.", id: "Menyimpan setiap versi kode." },
+    Figma: { en: "Where screens are designed before they are built.", id: "Tempat layar dirancang sebelum dibuat." },
+    PHP: { en: "The server language under Laravel.", id: "Bahasa server di balik Laravel." },
+    Java: { en: "A typed language that runs on the Java virtual machine.", id: "Bahasa bertipe yang berjalan di Java virtual machine." },
+    "C#": { en: "Microsoft's typed language, also used in Unity games.", id: "Bahasa bertipe dari Microsoft, juga dipakai di gim Unity." },
+    Dart: { en: "The language Flutter apps are written in.", id: "Bahasa untuk menulis aplikasi Flutter." },
+    GDScript: { en: "The scripting language of the Godot game engine.", id: "Bahasa skrip engine gim Godot." },
+  },
 };
+
+/** Only what the rest of this page, or the CV, says each job used. */
+export const jobs: { name: string; what: T; tools: string[] }[] = [
+  {
+    name: "Virtus",
+    what: { en: "System engineer, 2026 to now", id: "System engineer, 2026 sampai sekarang" },
+    tools: ["Red Hat Enterprise Linux", "Ansible", "Redis Enterprise"],
+  },
+  { name: "Solera", what: { en: "Canteen orders without the queue", id: "Pesan kantin tanpa antre" }, tools: ["Next.js", "TanStack Query"] },
+  { name: "Solearn", what: { en: "The front door of an AI study app", id: "Pintu depan aplikasi belajar AI" }, tools: ["Next.js"] },
+  {
+    name: "Alus Technology",
+    what: { en: "Where I led the interns who built Giunco", id: "Tempat aku memimpin anak magang yang membangun Giunco" },
+    tools: ["Laravel", "PHP"],
+  },
+  { name: "Astrocheck", what: { en: "The library guest book, minus the book", id: "Buku tamu perpustakaan, tanpa bukunya" }, tools: ["Next.js"] },
+  { name: "DigiUp", what: { en: "UI/UX training at Telkom, 2024", id: "Pelatihan UI/UX di Telkom, 2024" }, tools: ["Figma"] },
+];
+
+/* ---------- Certificates ---------- */
 
 export interface Certificate {
   title: T;

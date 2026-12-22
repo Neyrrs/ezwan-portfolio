@@ -1,10 +1,12 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Certificates } from "./Certificates";
+import { Kit } from "./Kit";
 import { Music } from "./Music";
+import { Ride } from "./Ride";
 import { Stage } from "./Stage";
 import {
-  bassline, certificatesTitle, contact, hero, journeyTitle, kit, lanes, notes, person, projects, tools, track, TRACK_END, ui,
+  bassline, certificatesTitle, contact, hero, journeyTitle, lanes, notes, person, projects, tools, track, TRACK_END, ui,
   type Lang,
 } from "@/lib/content";
 
@@ -13,13 +15,20 @@ import {
  * them, so the page holds the text once, as whole words, for readers and search.
  */
 function Elastic({ text }: { text: string }) {
+  const last = Math.max(1, text.replaceAll(" ", "").length - 1);
+  let n = 0;
+  // Each letter's place, and a fixed scatter for letters that fly in.
+  const own = () => {
+    const i = n++;
+    return { "--i": i, "--p": (i / last).toFixed(3), "--a": (((i * 37) % 19) / 9 - 1).toFixed(3), "--b": (((i * 53) % 17) / 8 - 1).toFixed(3) } as React.CSSProperties;
+  };
   return (
     <>
       <span className="sr-only">{text}</span>
       <span className="elastic" data-elastic aria-hidden="true">
         {text.split(" ").map((word, i) => (
           <span className="word" key={i}>
-            {[...word].map((c, j) => <span className="l" data-c={c} key={j} />)}
+            {[...word].map((c, j) => <span className="l" data-c={c} key={j} style={own()} />)}
           </span>
         ))}
       </span>
@@ -75,7 +84,7 @@ export function Page({ lang }: { lang: Lang }) {
             <div className="pin">
               <div className="spot" data-spot />
               <div className="tool-copy fade">
-                <h2>{t.title[lang]}</h2>
+                <h2 data-lean><Ride text={t.title[lang]} /></h2>
                 <p>{t.body[lang]}</p>
               </div>
             </div>
@@ -87,7 +96,7 @@ export function Page({ lang }: { lang: Lang }) {
           {projects.map((p, i) => (
             <article className="scene project" data-scene="image" data-tex={i} data-src={p.shot} key={p.id}>
               <div className="pin">
-                <h3 className="project-name fade">{p.name}</h3>
+                <h3 className="project-name fade" data-lean><Ride text={p.name} /></h3>
                 <div className="project-copy fade">
                   <p className="project-what">{p.what[lang]}</p>
                   <p>{p.body[lang]}</p>
@@ -105,7 +114,7 @@ export function Page({ lang }: { lang: Lang }) {
 
         <section id="journey" className="scene tab" data-scene="strings" data-tab data-end={TRACK_END} aria-labelledby="journey-title">
           <div className="pin">
-            <h2 id="journey-title" className="tab-title fade">{journeyTitle[lang]}</h2>
+            <h2 id="journey-title" className="tab-title fade" data-lean><Ride text={journeyTitle[lang]} /></h2>
             <div className="neck" aria-hidden="true">
               {lanes.map((l, i) => (
                 <div className="lane" data-string key={i}><span className="fade">{l[lang]}</span></div>
@@ -140,14 +149,7 @@ export function Page({ lang }: { lang: Lang }) {
         </section>
 
         <div className="sheet" data-scene="dust" data-sheet>
-          <section className="kit">
-            <h2>{kit.title[lang]}</h2>
-            {kit.rows.map((row, i) => (
-              <ul key={i} style={{ "--row": i } as React.CSSProperties}>
-                {row.map((t) => <li key={t}>{t}</li>)}
-              </ul>
-            ))}
-          </section>
+          <Kit lang={lang} />
           <Certificates lang={lang} title={certificatesTitle[lang]} />
         </div>
 

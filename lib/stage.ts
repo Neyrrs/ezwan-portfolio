@@ -1,4 +1,5 @@
 import Lenis from "lenis";
+import { startCursor } from "./cursor";
 import { Field, type Frame, type RGB, type Vec4 } from "./field";
 import type { ShapeName } from "./shaders";
 
@@ -12,6 +13,10 @@ const ramp = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
+/** Slow to start and slow to land. */
+const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+/** How much scrolling one scene takes to turn into the next, in screens. Matches --turn in the styles. */
+const TURN = 0.9;
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 interface Scene {
@@ -25,6 +30,9 @@ interface Scene {
   shot: HTMLElement | null;
   shotImg: HTMLElement | null;
   tex: number;
+  /** A scene that gives way in place, and whether it does so sideways. */
+  pinned: boolean;
+  across: boolean;
 }
 
 /** Stretches one letter of a line and squeezes the rest, so the line keeps its length. */
@@ -104,6 +112,15 @@ export function startStage(host: HTMLElement): () => void {
   let intro = 0;
   let dead = false;
 
+  // Scenes stay put and change in place. Without motion, the page just scrolls.
+  const turning = !still;
+  if (turning) {
+    root.classList.add("turns");
+    // The layout just changed under a link that had already jumped.
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }
+  const cursor = startCursor(still);
+
   const $ = <T extends HTMLElement>(s: string, el: ParentNode = document) => [...el.querySelectorAll<T>(s)];
   const bands = $("[data-band]");
   const sheet = $("[data-sheet]")[0];
@@ -124,12 +141,22 @@ export function startStage(host: HTMLElement): () => void {
     width: 0,
     labelWidth: 0,
   }));
+  const rising = [...$(".kit .row"), ...$(".certs li"), ...$(".sheet h2")];
+  // Headings that give under the weight of the scroll.
+  const leaners = $("[data-lean]");
+  let lean = 0;
+  let leaned = "0.00";
   const reads = new Map($("[data-read]").map((el) => [el.dataset.read!, el]));
   const trackEnd = Number(tab.dataset.end);
 
   const pointer = { x: -1, y: -1, look: [0, 0] as [number, number], lookTo: [0, 0] as [number, number] };
 
-  const lenis = still ? null : new Lenis({ autoRaf: false, anchors: true, lerp: 0.11 });
+  // Heavy on purpose: a push takes a while to get going and to come to rest.
+  // Links travel a little quicker, so the menu does not feel stuck. Fingers keep
+  // the phone's own momentum: imitating it made a flick stop almost dead.
+  const lenis = still
+    ? null
+    : new Lenis({ autoRaf: false, anchors: { lerp: 0.085 }, lerp: 0.055, wheelMultiplier: 0.75 });
 
   /* ---------- Layout ---------- */
 
@@ -142,7 +169,14 @@ export function startStage(host: HTMLElement): () => void {
     field?.resize(vw, vh);
     const y0 = window.scrollY;
     const inner = window.innerHeight;
-    scenes = $("[data-scene]").map((el) => {
+    const all = $("[data-scene]");
+    // Read every position with the scenes at rest.
+    for (const el of all) {
+      for (const v of ["--x", "--d", "--in", "--out"]) el.style.removeProperty(v);
+      delete el.dataset.state;
+    }
+    const steps = all.filter((el) => el.matches(".scene:not(.contact)"));
+    scenes = all.map((el) => {
       const r = el.getBoundingClientRect();
       const pin = el.querySelector<HTMLElement>(".pin");
       const pr = pin?.getBoundingClientRect();
@@ -159,9 +193,13 @@ export function startStage(host: HTMLElement): () => void {
         place = [((s.x / vw) * 2 - 1) * aspect, 1 - (s.y / vh) * 2, s.h / vh, 0];
       }
       const top = r.top + y0;
-      let start = top;
-      let end = top + r.height - inner;
-      if (end < start) start = end = (start + end) / 2;
+      const k = turning ? steps.indexOf(el) : -1;
+      const screen = k >= 0 && pr ? pr.height : inner;
+      let start = top + (k > 0 ? TURN * screen : 0);
+      let end = top + r.height - screen - (k >= 0 && k < steps.length - 1 ? TURN * screen : 0);
+      // The last scene waits under the sheet until the sheet has lifted off it.
+      if (turning && el.matches(".contact")) start = top + (pr?.height ?? inner);
+      else if (end < start) start = end = (start + end) / 2;
       end += Number(el.dataset.out ?? 0) * inner;
       const shot = el.querySelector<HTMLElement>("[data-shot]");
       return {
@@ -169,6 +207,8 @@ export function startStage(host: HTMLElement): () => void {
         shotImg: shot?.querySelector("img") ?? null,
         strings: $("[data-string]", el).map((s) => rel(s).y),
         tex: Number(el.dataset.tex ?? 0),
+        pinned: el.matches(".scene"),
+        across: el.matches(".project"),
       };
     });
     scenes[0].start = -Infinity;
@@ -223,7 +263,10 @@ export function startStage(host: HTMLElement): () => void {
       const dy = y - pointer.y;
       if (liveStrings) {
         liveStrings.forEach((sy, i) => {
-          if ((pointer.y - sy) * (y - sy) < 0) pluck(i, clamp(x / vw), clamp(Math.abs(dy) / 70, 0.25, 1));
+          if ((pointer.y - sy) * (y - sy) < 0) {
+            pluck(i, clamp(x / vw), clamp(Math.abs(dy) / 70, 0.25, 1));
+            cursor?.strum();
+          }
         });
       } else if (!still) {
         field?.stir(x / vw, y / vh, (dx / vw) * 1.5, (dy / vh) * 1.5);
@@ -245,13 +288,41 @@ export function startStage(host: HTMLElement): () => void {
         best = i;
       }
     });
-    if (best >= 0) pluck(best, clamp(e.clientX / vw), 0.8);
+    if (best >= 0) {
+      pluck(best, clamp(e.clientX / vw), 0.8);
+      cursor?.strum();
+    }
   }, { ...on, passive: true });
 
   document.addEventListener("pointerleave", () => {
     pointer.x = pointer.y = -1;
     pointer.lookTo = [0, 0];
   }, on);
+
+  // Tabbing to a link in another scene turns to that scene.
+  addEventListener("focusin", (e) => {
+    const el = e.target as HTMLElement;
+    if (!turning || !el.matches(":focus-visible")) return;
+    const s = scenes.find((s) => s.pinned && s.el.contains(el));
+    const y = window.scrollY;
+    if (s && (y < s.start || y > s.end)) lenis?.scrollTo(Math.max(0, s.start), { immediate: true });
+  }, on);
+
+  // A screenshot tips toward the mouse, like a card held in the hand.
+  if (!still) {
+    for (const shot of $("[data-shot]")) {
+      shot.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "mouse") return;
+        const r = shot.getBoundingClientRect();
+        shot.style.setProperty("--tilt-x", ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+        shot.style.setProperty("--tilt-y", ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+      }, on);
+      shot.addEventListener("pointerleave", () => {
+        shot.style.removeProperty("--tilt-x");
+        shot.style.removeProperty("--tilt-y");
+      }, on);
+    }
+  }
 
   /* ---------- Tab ---------- */
 
@@ -301,6 +372,15 @@ export function startStage(host: HTMLElement): () => void {
     const gap = now - last;
     last = now;
 
+    if (lenis) {
+      lean += (clamp(lenis.velocity / 38, -1, 1) - lean) * Math.min(1, dt * 9);
+      const s = (Math.round(lean * 100) / 100 || 0).toFixed(2);
+      if (s !== leaned) {
+        leaned = s;
+        for (const el of leaners) el.style.setProperty("--vel", s);
+      }
+    }
+
     const y = window.scrollY;
     let i = 0;
     while (i < scenes.length - 1 && y >= scenes[i + 1].start) i++;
@@ -312,12 +392,40 @@ export function startStage(host: HTMLElement): () => void {
       t = clamp((y - A.end) / Math.max(1, B.start - A.end));
     }
 
-    // How present each scene's words are.
+    // How present each scene's words are, and how far it is through arriving or leaving.
+    const tabScene = scenes.find((s) => s.el === tab)!;
+    const across = turning && A !== B && (A.across || B.across);
+    // How much of the leaving scene's words are gone. Moving words stay longer.
+    const faded = turning ? ramp(0.25, 0.55, t) : ramp(0, 0.38, t);
     for (const s of scenes) {
-      const v = s === A ? (t ? 1 - ramp(0, 0.38, t) : 1) : s === B ? ramp(0.6, 0.97, t) : 0;
-      if (s.el.dataset.v !== String(v)) {
-        s.el.dataset.v = String(v);
+      const leaving = s === A && A !== B;
+      const entering = s === B && A !== B;
+      const curtain = turning && entering && s.el.matches(".contact");
+      // The tab waits for the maple behind it, so its ink never slides in over the dark.
+      const slides = across && (leaving || entering) && s !== tabScene;
+      let v = s === A ? 1 : 0;
+      if (curtain) v = 1;
+      else if (slides) v = leaving && B === tabScene ? 1 - ramp(0.2, 0.55, t) : 1;
+      else if (leaving) v = 1 - faded;
+      else if (entering) v = turning && s !== tabScene ? ramp(0.45, 0.75, t) : ramp(0.6, 0.97, t);
+      let d = 0; // sideways: -1 is one screen to the left, 1 one screen to the right
+      let came = 1;
+      let went = 0;
+      if (across) d = !slides ? 0 : leaving ? -ease(t) : 1 - ease(t);
+      else if (turning && entering) came = curtain ? t : ease(clamp((t - 0.4) / 0.6));
+      else if (turning && leaving) went = ease(clamp(t / 0.55));
+      const state = `${v.toFixed(3)} ${d.toFixed(4)} ${came.toFixed(3)} ${went.toFixed(3)} ${s === A || s === B}`;
+      if (s.el.dataset.state !== state) {
+        s.el.dataset.state = state;
         s.el.style.setProperty("--v", v.toFixed(3));
+        if (turning && s.pinned) {
+          s.el.style.setProperty("--x", `${(d * vw).toFixed(1)}px`);
+          s.el.style.setProperty("--d", d.toFixed(4));
+          s.el.style.setProperty("--in", came.toFixed(3));
+          s.el.style.setProperty("--out", went.toFixed(3));
+          s.el.classList.toggle("gone", s !== A && s !== B);
+          s.el.classList.toggle("away", v < 0.5);
+        }
       }
       if (s.shotImg && field) {
         const o = still ? 1 : s === A ? 1 - clamp(t / 0.05) : s === B ? ramp(0.93, 1, t) : 0;
@@ -330,7 +438,7 @@ export function startStage(host: HTMLElement): () => void {
     const vq = clamp((y - verse.start) / (verse.end - verse.start));
     if (A === verse || B === verse) {
       lines.forEach((l, k) => {
-        const gone = A === verse ? 1 - ramp(0, 0.38, t) : 1;
+        const gone = A === verse ? 1 - faded : turning ? ramp(0.45, 0.85, t) : 1;
         const o = ramp(l.at - 0.05, l.at + 0.05, still ? 1 : vq + (k === 0 && B !== verse ? 0.06 : 0)) * gone;
         l.el.style.opacity = o.toFixed(3);
         l.el.style.setProperty("--ring", (still ? 0 : Math.max(energy[k], energy[k + 1]) * 0.8).toFixed(3));
@@ -341,7 +449,6 @@ export function startStage(host: HTMLElement): () => void {
     for (let k = 0; k < 4; k++) energy[k] *= Math.exp(-dt * 3.2);
 
     // The tab, and the maple flooding in behind it.
-    const tabScene = scenes.find((s) => s.el === tab)!;
     const inTab = A === tabScene || B === tabScene;
     const flood = B === tabScene && t ? clamp((t - 0.5) / 0.5) : A === tabScene ? 1 : 0;
     bands.forEach((b, k) => {
@@ -359,6 +466,11 @@ export function startStage(host: HTMLElement): () => void {
     const aStr = (A === verse || A === tabScene) && t < 0.25 ? A : (B === verse || B === tabScene) && t > 0.9 ? B : null;
     liveStrings = aStr ? aStr.strings : null;
     root.classList.toggle("strings-live", !!aStr);
+
+    // On the sheet, strings and certificates arrive as they scroll up.
+    if (turning && sr.top < vh && sr.bottom > 0) {
+      for (const el of rising) el.style.setProperty("--show", ease(clamp((vh - el.getBoundingClientRect().top) / (vh * 0.26))).toFixed(3));
+    }
 
     if (!field) return;
     intro = still ? 1 : Math.min(1, intro + dt / (y > vh * 0.25 ? 0.5 : 2.6));
@@ -449,8 +561,9 @@ export function startStage(host: HTMLElement): () => void {
     cancelAnimationFrame(raf);
     off.abort();
     lenis?.destroy();
+    cursor?.destroy();
     field?.destroy();
     canvas.remove();
-    root.classList.remove("gl", "no-gl");
+    root.classList.remove("gl", "no-gl", "turns");
   };
 }
