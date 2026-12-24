@@ -140,11 +140,13 @@ export class Field {
   private time = 0;
   private maxDpr = 2;
 
-  static async create(canvas: HTMLCanvasElement, count: number, portrait: string) {
+  static async create(canvas: HTMLCanvasElement, count: number, portrait: string, maxDpr = 2) {
     const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: "high-performance" });
     if (!gl) return null;
     const r = rng(7);
-    return new Field(gl, count, await samplePortrait(portrait, count, rng(11)), r);
+    const field = new Field(gl, count, await samplePortrait(portrait, count, rng(11)), r);
+    field.maxDpr = maxDpr;
+    return field;
   }
 
   private constructor(gl: WebGL2RenderingContext, count: number, bass: number[], rand: () => number) {

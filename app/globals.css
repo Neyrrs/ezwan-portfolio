@@ -590,3 +590,19 @@ dialog figcaption button { text-decoration: underline; text-underline-offset: 0.
 /* A control reached by keyboard is shown whole, clear of the bar below it. */
 .row li button, .certs li button { scroll-margin-block: 5rem 9rem; }
 .turns :is(.kit li, .certs li):focus-within { opacity: 1; transform: none; }
+
+/* ---------- Touch screens ---------- */
+
+/* Fewer moving parts and less distance, so a phone keeps up with the finger. */
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  .turns { --turn: 60svh; }
+  .bassline { --own: 270vh; }
+  .tool { --own: 135vh; }
+  .project { --own: 130vh; }
+  .tab { --own: 440vh; }
+  /* Headings move as one piece, not letter by letter. */
+  .ride-t { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+  .ride-l { display: none; }
+  .turns .mail .l::before { translate: none; rotate: none; }
+}

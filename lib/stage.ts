@@ -15,8 +15,6 @@ const ramp = (a: number, b: number, v: number) => {
 };
 /** Slow to start and slow to land. */
 const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
-/** How much scrolling one scene takes to turn into the next, in screens. Matches --turn in the styles. */
-const TURN = 0.9;
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 interface Scene {
@@ -120,6 +118,8 @@ export function startStage(host: HTMLElement): () => void {
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }
   const cursor = startCursor(still);
+  // How much scrolling one scene takes to turn into the next, in screens.
+  const turn = parseFloat(getComputedStyle(root).getPropertyValue("--turn")) / 100 || 0.9;
 
   const $ = <T extends HTMLElement>(s: string, el: ParentNode = document) => [...el.querySelectorAll<T>(s)];
   const bands = $("[data-band]");
@@ -152,9 +152,10 @@ export function startStage(host: HTMLElement): () => void {
   const pointer = { x: -1, y: -1, look: [0, 0] as [number, number], lookTo: [0, 0] as [number, number] };
 
   // Heavy on purpose: a push takes a while to get going and to come to rest.
-  // Links travel a little quicker, so the menu does not feel stuck. Fingers keep
-  // the phone's own momentum: imitating it made a flick stop almost dead.
-  const lenis = still
+  // Links travel a little quicker, so the menu does not feel stuck. Touch screens
+  // get none of it: its touch listeners make the phone wait on the page before
+  // it can scroll.
+  const lenis = still || touch
     ? null
     : new Lenis({ autoRaf: false, anchors: { lerp: 0.085 }, lerp: 0.055, wheelMultiplier: 0.75 });
 
@@ -195,8 +196,8 @@ export function startStage(host: HTMLElement): () => void {
       const top = r.top + y0;
       const k = turning ? steps.indexOf(el) : -1;
       const screen = k >= 0 && pr ? pr.height : inner;
-      let start = top + (k > 0 ? TURN * screen : 0);
-      let end = top + r.height - screen - (k >= 0 && k < steps.length - 1 ? TURN * screen : 0);
+      let start = top + (k > 0 ? turn * screen : 0);
+      let end = top + r.height - screen - (k >= 0 && k < steps.length - 1 ? turn * screen : 0);
       // The last scene waits under the sheet until the sheet has lifted off it.
       if (turning && el.matches(".contact")) start = top + (pr?.height ?? inner);
       else if (end < start) start = end = (start + end) / 2;
@@ -271,7 +272,8 @@ export function startStage(host: HTMLElement): () => void {
       } else if (!still) {
         field?.stir(x / vw, y / vh, (dx / vw) * 1.5, (dy / vh) * 1.5);
       }
-      if (!still) for (const el of elastics) el.touch(x, y, clamp(Math.hypot(dx, dy) / 24, 0, 1) * 2.6);
+      // A finger on the name is usually just scrolling past it.
+      if (!still && e.pointerType !== "touch") for (const el of elastics) el.touch(x, y, clamp(Math.hypot(dx, dy) / 24, 0, 1) * 2.6);
     }
     pointer.x = x;
     pointer.y = y;
@@ -305,7 +307,10 @@ export function startStage(host: HTMLElement): () => void {
     if (!turning || !el.matches(":focus-visible")) return;
     const s = scenes.find((s) => s.pinned && s.el.contains(el));
     const y = window.scrollY;
-    if (s && (y < s.start || y > s.end)) lenis?.scrollTo(Math.max(0, s.start), { immediate: true });
+    if (!s || (y >= s.start && y <= s.end)) return;
+    const to = Math.max(0, s.start);
+    if (lenis) lenis.scrollTo(to, { immediate: true });
+    else window.scrollTo({ top: to, behavior: "instant" });
   }, on);
 
   // A screenshot tips toward the mouse, like a card held in the hand.
@@ -468,7 +473,7 @@ export function startStage(host: HTMLElement): () => void {
     root.classList.toggle("strings-live", !!aStr);
 
     // On the sheet, strings and certificates arrive as they scroll up.
-    if (turning && sr.top < vh && sr.bottom > 0) {
+    if (turning && !touch && sr.top < vh && sr.bottom > 0) {
       for (const el of rising) el.style.setProperty("--show", ease(clamp((vh - el.getBoundingClientRect().top) / (vh * 0.26))).toFixed(3));
     }
 
@@ -542,7 +547,9 @@ export function startStage(host: HTMLElement): () => void {
   }, on);
 
   const small = Math.min(innerWidth, innerHeight) < 720 || touch;
-  Field.create(canvas, small ? 46000 : 92000, "/field/bass.webp")
+  // A phone has a fraction of the graphics power, and a screen too small to miss the dots.
+  const dots = touch && Math.min(innerWidth, innerHeight) < 600 ? 34000 : small ? 46000 : 92000;
+  Field.create(canvas, dots, "/field/bass.webp", touch ? 1.5 : 2)
     .then((f) => {
       if (!f) return root.classList.add("no-gl");
       if (dead) return f.destroy();
